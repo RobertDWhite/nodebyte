@@ -1,0 +1,27 @@
+# Production image for the Nodebyte frontend (Next.js).
+# Bakes `next build` at image-build time so the container starts fast with
+# `next start` (the default Dockerfile builds on every pod start, which is slow).
+FROM node:20-alpine AS build
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+# NEXT_PUBLIC_* values are inlined at build time. The app's API client uses
+# same-origin requests (proxied via next.config rewrites), so the API base URL
+# is left empty; the Turnstile test key is harmless when Turnstile is disabled.
+ARG NEXT_PUBLIC_API_BASE_URL=""
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA
+ARG NEXT_PUBLIC_EDITION=oss
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY=$NEXT_PUBLIC_TURNSTILE_SITE_KEY \
+    NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
+RUN npm run build
+
+FROM node:20-alpine AS run
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /app ./
+USER node
+EXPOSE 3000
+CMD ["npm", "run", "start", "--", "--hostname", "0.0.0.0", "--port", "3000"]
