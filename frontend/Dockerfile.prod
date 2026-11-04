@@ -1,7 +1,7 @@
 # Production image for the Nodebyte frontend (Next.js).
 # Bakes `next build` at image-build time so the container starts fast with
 # `next start` (the default Dockerfile builds on every pod start, which is slow).
-FROM node:20-alpine AS build
+FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
@@ -18,7 +18,9 @@ ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
     NEXT_PUBLIC_EDITION=$NEXT_PUBLIC_EDITION
 RUN npm run build
 
-FROM node:20-alpine AS run
+FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS run
+# Pull in Alpine security fixes newer than the base image.
+RUN apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=node:node /app ./
